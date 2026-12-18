@@ -1,4 +1,3 @@
-@'
 node_modules/
 .next/
 dist/
@@ -8,4 +7,3 @@ build/
 !.env.example
 *.log
 .DS_Store
-'@ | Set-Content .gitignore

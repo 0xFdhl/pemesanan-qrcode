@@ -5,22 +5,55 @@ capabilities {
   +postgresDriver
 }
 
-model User {
-  id        Int                @id @default(autoincrement())
-  email     String             @unique
-  username  String?
-  name      String?
-  posts     Post[]
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+model Menu {
+  id         Int         @id(map: "menus_pkey") @default(autoincrement())
+  nama       String(storage: varchar, length: 255)
+  harga      Decimal(precision: 12, scale: 2)
+  kategori   String(storage: varchar, length: 100)?
+  tersedia   Boolean     @default(true)
+  orderItems OrderItem[]
+
+  @@check(expression: sql`(harga >= (0)::numeric)`, map: "menus_harga_check")
+  @@map("menus")
 }
 
-model Post {
-  id        Int                @id @default(autoincrement())
-  title     String
-  content   String?
-  author    User               @relation(fields: [authorId], references: [id])
-  authorId  Int
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+model Table {
+  id        Int     @id(map: "tables_pkey") @default(autoincrement())
+  nomorMeja Int     @unique(map: "tables_nomor_meja_key") @map("nomor_meja")
+  token     String(storage: varchar, length: 64) @unique(map: "tables_token_key")
+  status    String(storage: varchar, length: 20) @default("aktif")
+  orders    Order[]
+
+  @@check(expression: sql`((status)::text = ANY ((ARRAY['aktif'::character varying, 'nonaktif'::character varying])::text[]))`, map: "tables_status_check")
+  @@map("tables")
+}
+
+model Order {
+  id         Int         @id(map: "orders_pkey") @default(autoincrement())
+  tableId    Int         @map("table_id")
+  status     String(storage: varchar, length: 50) @default("Menunggu Konfirmasi")
+  note       String?
+  createdAt  DateTime(precision: 6) @default(now()) @map("created_at")
+  orderItems OrderItem[]
+  table      Table       @relation(fields: [tableId], references: [id], onDelete: Restrict, map: "orders_table_id_fkey")
+
+  @@index([status], map: "idx_orders_status")
+  @@index([tableId], map: "idx_orders_table_id")
+  @@map("orders")
+}
+
+model OrderItem {
+  id      Int     @id(map: "order_items_pkey") @default(autoincrement())
+  orderId Int     @map("order_id")
+  menuId  Int     @map("menu_id")
+  qty     Int
+  harga   Decimal(precision: 12, scale: 2)
+  menu    Menu    @relation(fields: [menuId], references: [id], onDelete: Restrict, map: "order_items_menu_id_fkey")
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade, map: "order_items_order_id_fkey")
+
+  @@index([menuId], map: "idx_order_items_menu_id")
+  @@index([orderId], map: "idx_order_items_order_id")
+  @@check(expression: sql`(harga >= (0)::numeric)`, map: "order_items_harga_check")
+  @@check(expression: sql`(qty > 0)`, map: "order_items_qty_check")
+  @@map("order_items")
 }
